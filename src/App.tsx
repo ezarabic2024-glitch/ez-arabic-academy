@@ -11,6 +11,7 @@ import { CourseDetailPage } from "./pages/CourseDetailPage";
 import { PricingPage } from "./pages/PricingPage";
 import AboutPage from "./pages/AboutPage";
 import FreeTrialPage from "./pages/FreeTrialPage";
+import ContactPage from "./pages/ContactPage";
 
 function Home() {
   return (
@@ -48,6 +49,8 @@ function App() {
           <Route path="/about" element={<AboutPage />} />
 
           <Route path="/free-trial" element={<FreeTrialPage />} />
+
+          <Route path="/contact" element={<ContactPage />} />
 
           <Route
             path="/courses/:slug"
