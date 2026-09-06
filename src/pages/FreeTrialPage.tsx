@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ChangeEvent, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 
 type Country = {
@@ -56,19 +56,73 @@ export default function FreeTrialPage() {
   const [duration, setDuration] = useState<45 | 60>(45);
   const [country, setCountry] = useState("United Kingdom");
   const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
   const selectedCountry =
     countries.find((item) => item.name === country) ?? countries[0];
 
-  function handleCountryChange(
-    event: React.ChangeEvent<HTMLSelectElement>,
-  ) {
+  function handleCountryChange(event: ChangeEvent<HTMLSelectElement>) {
     setCountry(event.target.value);
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSubmitted(true);
+
+    if (isSubmitting) {
+      return;
+    }
+
+    setIsSubmitting(true);
+    setErrorMessage("");
+
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+
+    const fullName = String(formData.get("fullName") || "").trim();
+    const email = String(formData.get("email") || "").trim();
+    const whatsapp = String(formData.get("whatsapp") || "").trim();
+    const selectedCourse = String(formData.get("course") || "").trim();
+
+    try {
+      const response = await fetch("/api/send-free-trial", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          fullName,
+          email,
+          whatsapp,
+          country,
+          countryCode: selectedCountry.code,
+          course: selectedCourse,
+          duration,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(
+          data.message || "Unable to send your trial request."
+        );
+      }
+
+      setSubmitted(true);
+      form.reset();
+
+    } catch (error) {
+      console.error("Free trial submission error:", error);
+
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong. Please try again."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   if (submitted) {
@@ -238,38 +292,40 @@ export default function FreeTrialPage() {
                   </label>
 
                   <div className="free-trial-phone-field">
-  <div className="free-trial-country-code">
-    <span className="free-trial-phone-flag">{selectedCountry.flag}</span>
+                    <div className="free-trial-country-code">
+                      <span className="free-trial-phone-flag">
+                        {selectedCountry.flag}
+                      </span>
 
-    <select
-      value={country}
-      onChange={handleCountryChange}
-      aria-label="WhatsApp country code"
-      className="free-trial-country-code-select"
-    >
-      {countries.map((item) => (
-        <option key={item.name} value={item.name}>
-          {item.flag} {item.code || "Other"} — {item.name}
-        </option>
-      ))}
-    </select>
-  </div>
+                      <select
+                        value={country}
+                        onChange={handleCountryChange}
+                        aria-label="WhatsApp country code"
+                        className="free-trial-country-code-select"
+                      >
+                        {countries.map((item) => (
+                          <option key={item.name} value={item.name}>
+                            {item.flag} {item.code || "Other"} — {item.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
 
-  <input
-  type="tel"
-  id="whatsapp"
-  name="whatsapp"
-  inputMode="numeric"
-  pattern="[0-9]{6,15}"
-  minLength={6}
-  maxLength={15}
-  placeholder="Enter your WhatsApp number"
-  required
-  onChange={(e) => {
-    e.target.value = e.target.value.replace(/\D/g, "");
-  }}
-/>
-</div>
+                    <input
+                      type="tel"
+                      id="whatsapp"
+                      name="whatsapp"
+                      inputMode="numeric"
+                      pattern="[0-9]{6,15}"
+                      minLength={6}
+                      maxLength={15}
+                      placeholder="Enter your WhatsApp number"
+                      required
+                      onChange={(e) => {
+                        e.target.value = e.target.value.replace(/\D/g, "");
+                      }}
+                    />
+                  </div>
                 </div>
 
                 {/* Country */}
@@ -355,19 +411,34 @@ export default function FreeTrialPage() {
                 </div>
               </div>
 
+              {errorMessage && (
+                <div
+                  className="free-trial-error-message"
+                  role="alert"
+                >
+                  {errorMessage}
+                </div>
+              )}
+
               <div className="free-trial-form-footer">
                 <p>
                   Your information is only used to arrange your free trial
                   lesson.
                 </p>
 
-                <button type="submit" className="free-trial-submit-button">
-                  Book My Free Trial
+                <button
+                  type="submit"
+                  className="free-trial-submit-button"
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting ? "Sending..." : "Book My Free Trial"}
 
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M5 12h13" />
-                    <path d="m13 6 6 6-6 6" />
-                  </svg>
+                  {!isSubmitting && (
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M5 12h13" />
+                      <path d="m13 6 6 6-6 6" />
+                    </svg>
+                  )}
                 </button>
               </div>
             </form>
